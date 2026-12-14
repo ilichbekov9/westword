@@ -7,6 +7,7 @@ import {Level,levels,words,course,index as lessonIndex,lessonTitle,total} from "
 import {gta,scenes} from "../lib/extras";
 import {useProgress,Data,dateKey,offset,displayDate,count} from "../lib/store";
 import {Recorder,Sound,speak,stopSpeech,primeVoice,unlockVoice} from "./audio";
+import {speakText} from "../lib/speech";
 import {libraryWords,type LibraryWord,fromReading} from "../lib/library";
 import {buildPair,shuffle,moveToEnd,schedule,type Grade,tokens} from "../lib/practice";
 import {Puzzle,Ratings} from "./Exercises";
@@ -166,7 +167,7 @@ export default function Trainer(){
  function row(w:LibraryWord){
    return <div className="wordrow" key={w.id}>
      <Sound text={w.en} level={w.level} asTerm={!!w.book}/>
-     <button className="wordtext" onClick={()=>start("card",[w.id],w.day,true)}><b lang="en">{w.en}{w.book&&<small className="bookOrigin"><BookOpen size={13}/>{w.book.title}</small>}</b>{w.ipa&&<span className="ipa">/{w.ipa}/</span>}<span className="meaning">{w.ru}</span></button>
+     <button className="wordtext" onClick={()=>{start("card",[w.id],w.day,true);speakText(w.en)}}><b lang="en">{w.en}{w.book&&<small className="bookOrigin"><BookOpen size={13}/>{w.book.title}</small>}</b>{w.ipa&&<span className="ipa">/{w.ipa}/</span>}<span className="meaning">{w.ru}</span></button>
      <Mark checked={learned(w.id)} onClick={()=>mark(w.id)}/>
      <ExplainButton text={`${w.en} — ${w.ru}`}/>
    </div>
@@ -362,6 +363,7 @@ function Session({flow:f,d,index,update,close,level,today,learned,mark,missed,st
  }
  function answer(choice:string){
    if(f.answer)return;
+   speakText(isGta(choice)?entry(choice).en:index[choice]?.en||"");
    const right=choice===id;
    const extra:Data={};
    const key="error."+id, prior=d[key];

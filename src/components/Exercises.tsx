@@ -1,6 +1,7 @@
 import {useMemo} from "react";
 import {RotateCcw,Check,RefreshCw,Brain,Smile,CircleCheck} from "lucide-react";
 import {Sound,type SpeechLevel} from "./audio";
+import {speakText} from "../lib/speech";
 import {tokens,mixedTiles,matchesSentence,nextInterval,type Grade} from "../lib/practice";
 import {count,type Data} from "../lib/store";
 
@@ -26,7 +27,7 @@ export function Puzzle({pair,level,seed,built,change,answer,right,check,context}
    {built.map(i=><button key={i} lang="en" disabled={!!answer} aria-label={"Убрать "+words[i]} onClick={()=>change(built.filter(k=>k!==i))}>{words[i]}</button>)}
   </div>
   {!answer?<><div className="tileBank" role="group" aria-label="Слова для фразы">
-    {order.map(i=><button key={i} disabled={built.includes(i)} lang="en" onClick={()=>change([...built,i])}>{words[i]}</button>)}
+    {order.map(i=><button key={i} disabled={built.includes(i)} lang="en" onClick={()=>{speakText(words[i]);change([...built,i])}}>{words[i]}</button>)}
    </div><small>Нажми на слово в своей фразе, чтобы вернуть его вниз.</small>
    <button className="primary checkBuild" disabled={!complete} onClick={()=>check(matchesSentence(words,built))}><Check size={18}/>Проверить фразу</button>
   </>:<div className={"result"+(right?"":" miss")} role="status">

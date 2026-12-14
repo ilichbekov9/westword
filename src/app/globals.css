@@ -36,7 +36,7 @@ main.frame{padding:31px 0 76px}
 .sectionhead>span,.lessonmeta>span,.tile span,.resume span{display:flex;align-items:center;gap:8px}
 .sectionhead>span{font-size:.97rem;color:var(--light)}
 .welcome>span{letter-spacing:-.018em;gap:9px}
-.hero{border-radius:26px;position:relative;isolation:isolate;overflow:hidden;min-height:clamp(274px,23.5vw,306px);display:flex;align-items:center;background:linear-gradient(120deg,#e4f5ed,#f7f7f5);box-shadow:0 0 0 1px #21290707 inset}
+.hero{border-radius:26px;position:relative;isolation:isolate;overflow:hidden;min-height:clamp(274px,23.5vw,306px);display:flex;align-items:center;background:linear-gradient(90deg,#f7f7f5f2 0%,#f7f7f5b0 55%,#f7f7f500 100%),url(/hero.svg) no-repeat 70% 54%/cover;box-shadow:0 0 0 1px #21290707 inset}
 .herotext{padding:32px 4.15%;color:#0F4C3A}
 .lessonmeta{gap:18px;font-size:.92rem;font-weight:500;color:#444737}
 .lessonmeta span:first-child{background:#fff9e8d9;border-radius:40px;color:var(--deep);font-weight:650;font-size:.91rem;padding:6px 13px;}
@@ -90,7 +90,7 @@ section{margin-top:34px}
 .week .now span{box-shadow:inset 0 0 0 1.5px var(--green);color:var(--green);font-weight:700}
 .week .now small{color:var(--green)}
 .week .worked span{background:var(--green);color:white}
-.night{background:linear-gradient(120deg,#0F4C3A,#17624D);border-radius:var(--r);padding:23px 25px;color:white;min-height:190px}
+.night{background:linear-gradient(90deg,#101728e8,#10172837),url(/night.svg) no-repeat center/cover;border-radius:var(--r);padding:23px 25px;color:white;min-height:190px}
 aside .night{margin-top:17px}
 .night p{font-size:.91rem;margin:7px 0 18px;color:#f8edf8;line-height:1.5}
 .night h2{font-size:1.55rem;letter-spacing:-.04em}
@@ -256,10 +256,10 @@ main.frame{padding-top:21px}
 .level{font-size:.92rem;gap:7px;height:36px}
 .welcome>span{font-size:.83rem}.welcome>span svg{width:16px}
 h1{font-size:1.64rem}h2{font-size:1.3rem}
-.hero{min-height:302px;align-items:flex-start;background:#e4f5ed;isolation:isolate;position:relative;border-radius:20px}
+.hero{min-height:302px;align-items:flex-start;background:linear-gradient(90deg,#f7f7f5e8,#f7f7f5a0 58%,#f7f7f500),url(/hero.svg) no-repeat 70% 54%/cover;isolation:isolate;position:relative;border-radius:20px}
 .hero:before,.hero:after{content:"";position:absolute;inset:0;z-index:-1}
-.hero:before{background:radial-gradient(ellipse at 85% 85%,#b5dfcd 0%,transparent 55%)}
-.hero:after{background:linear-gradient(180deg,#e4f5ed 0%,#e4f5ed 22%,#e4f5ed00 55%),linear-gradient(120deg,#e4f5ed 0%,#e4f5edf5 34%,#e4f5ed00 67%)}
+.hero:before{background:radial-gradient(ellipse at 85% 85%,#b5dfcd55 0%,transparent 55%)}
+.hero:after{background:linear-gradient(180deg,#e4f5ed99 0%,#e4f5ed33 45%,transparent 70%)}
 .herotext{padding:21px 22px}
 .hero h2{font-size:clamp(1.76rem,7.6vw,2.35rem);line-height:1.13;margin:12px 0 6px}
 .hero p{font-size:.94rem;gap:9px}
@@ -331,6 +331,8 @@ nav button{font-size:.64rem}
 
 .guestNote{color:var(--light);margin:0 0 18px;font-size:.94rem}
 .spin{animation:load .9s linear infinite}
+.soundControl{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+.soundRate{min-height:28px;padding:2px 6px;border:1px solid #d5e4dd;border-radius:8px;color:var(--deep);font-size:.72rem;font-weight:650;white-space:nowrap}
 .explainWrap{display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px;vertical-align:middle}
 .explainButton{min-height:31px;padding:4px 9px;border:1px solid #d5e4dd;border-radius:10px;color:var(--deep);background:#f7fbf8;font-size:.79rem;white-space:nowrap}
 .explainButton:disabled{opacity:.7}

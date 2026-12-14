@@ -11,6 +11,8 @@
     "build": "next build",
     "preview": "npm run build && wrangler dev",
     "deploy": "npm run build && wrangler deploy",
+    "books:expand": "node scripts/expand-books.mjs",
+    "art:generate": "node scripts/generate-book-art.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
