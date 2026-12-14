@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/_next/static/*", "/voices/*", "/books/*", "/favicon.svg",
+    "/inter-400Regular.woff", "/inter-700Bold.woff", "/Inter-OFL.txt",
+    "/dialog.webp", "/listen.webp", "/night.webp", "/review.webp",
+    "/speak.webp", "/sunset.webp"
+  ]
+}
