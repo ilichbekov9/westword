@@ -2,6 +2,8 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { Plus, Volume2, X } from "lucide-react";
+import {speakText} from "../lib/speech";
+import {Sound} from "./audio";
 
 type CustomWord = { id: string; phrase: string; meaning: string; examples: string[] };
 const STORAGE_KEY = "westword-custom-words-v1";
@@ -12,16 +14,6 @@ function examplesFor(phrase: string) {
     `Could you explain what "${phrase}" means?`,
     `I wrote down "${phrase}" to practice it later.`,
   ];
-}
-
-function speak(text: string, rate: number) {
-  if (!("speechSynthesis" in window)) return false;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "en-US";
-  utterance.rate = rate;
-  window.speechSynthesis.speak(utterance);
-  return true;
 }
 
 export function WordTasks() {
@@ -65,7 +57,7 @@ export function WordTasks() {
   }
 
   function play(text: string, rate: number) {
-    setMessage(speak(text, rate) ? `Озвучивание ${rate === 1 ? "1.0x" : "0.75x"}` : "В этом браузере недоступен Web Speech API.");
+    setMessage(speakText(text, rate) ? `Озвучивание ${rate === 1 ? "1.0x" : "0.75x"}` : "В этом браузере недоступен Web Speech API.");
   }
 
   return <section className="wordTasks">
@@ -78,7 +70,7 @@ export function WordTasks() {
       </form>
       {message && <small className="wordTaskStatus" role="status">{message}</small>}
       {words.length ? <div className="customWordList">{words.map(word => <article className="customWord" key={word.id}>
-        <div className="customWordTitle"><div><b lang="en">{word.phrase}</b>{word.meaning && <span>{word.meaning}</span>}</div><button className="iconbtn" aria-label={`Удалить ${word.phrase}`} onClick={() => setWords(current => current.filter(item => item.id !== word.id))}><X size={19} /></button></div>
+        <div className="customWordTitle"><div><b lang="en">{word.phrase}</b><Sound text={word.phrase} ariaLabel={`Озвучить ${word.phrase}`}/>{word.meaning && <span>{word.meaning}</span>}</div><button className="iconbtn" aria-label={`Удалить ${word.phrase}`} onClick={() => setWords(current => current.filter(item => item.id !== word.id))}><X size={19} /></button></div>
         {word.examples.map(example => <div className="customExample" key={example}><span lang="en">{example}</span><div><button className="secondary" onClick={() => play(example, 1)}><Volume2 size={16} />1.0x</button><button className="secondary" onClick={() => play(example, 0.75)}><Volume2 size={16} />0.75x</button></div></div>)}
       </article>)}</div> : <p className="customWordsEmpty">Добавь слово или фразу — Westword сохранит её и подготовит примеры для тренировки и озвучивания.</p>}
     </div>

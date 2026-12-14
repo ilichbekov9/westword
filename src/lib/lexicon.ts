@@ -1,10 +1,12 @@
 import usage from "./usage.json";
-import books from "./reading.json";
+import bookData from "./reading.json";
 import glosses from "./glosses.json";
 
-export {books};
-export type Book = (typeof books)[number];
-export const coverOf=(b:Book)=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 640"><rect width="480" height="640" fill="${b.color}"/><path d="M0 450 175 290l98 90 83-125 124 105v280H0Z" fill="#ffffff" fill-opacity=".16"/><circle cx="345" cy="145" r="72" fill="#ffffff" fill-opacity=".2"/></svg>`);
+type Paragraph={en:string;ru:string;translations?:Record<string,string>};
+type RawBook=(typeof bookData)[number];
+export type Book=Omit<RawBook,"pages">&{pages:Paragraph[][]};
+export const books:Book[]=bookData as Book[];
+export const coverOf=(b:Book)=>`/books/${encodeURIComponent(b.cover)}.svg`;
 export const normalize=(s:string)=>s.toLowerCase().replaceAll("’","'");
 export const termKeys=Object.keys(glosses);
 const definitions:Record<string,string>=glosses;

@@ -155,7 +155,7 @@ button.readWord.inPhrase{background:#c8ebdf;color:var(--deep)}
 .shelfTools{gap:10px}
 .savedButton[aria-pressed=true]{background:#fff0eb;color:#b43a30;border-color:#edd8d1}
 .shelfTools .savedButton{border-radius:30px}
-.dailyPick{background:linear-gradient(120deg,#0F4C3A,#17624D);color:#fffaf0;border-radius:24px;overflow:hidden;isolation:isolate;position:relative}
+.dailyPick{background:linear-gradient(90deg,#062923eb 0%,#052d27a6 30%,#052d2700 78%),#0F4C3A;color:#fffaf0;border-radius:24px;overflow:hidden;isolation:isolate;position:relative;background-size:cover;background-position:center}
 .dailyPick:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#062923eb 0%,#052d27a6 30%,#052d2700 61%);z-index:-1}
 .dailyContent{width:52%;padding:30px 4.1% 32px}
 .dailyKicker{font-size:.92rem;color:#fbf5e7;gap:11px}
@@ -297,7 +297,7 @@ button.readWord.inPhrase{background:#c8ebdf;color:var(--deep)}
 .wordtext b{min-width:0}
 .wordtext .meaning{flex-shrink:0}
 .practiceBanner{margin-bottom:19px}
-.practiceBanner .night.big{padding:26px 4%;min-height:180px;background-image:linear-gradient(120deg,#0F4C3A,#17624D)}
+.practiceBanner .night.big{padding:26px 4%;min-height:180px;background-image:linear-gradient(90deg,#101728e8,#10172837),url(/night.svg)}
 .practiceBanner .gameIcon{margin:0 0 8px}
 .practiceBanner p{margin:5px 0 12px}
 .puzzleLink{width:100%;text-align:left;justify-content:flex-start;background:white;gap:16px;border-radius:var(--r);border:1px solid var(--edge);margin:17px 0 0;padding:18px 22px}

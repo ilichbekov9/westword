@@ -24,7 +24,7 @@ export function hitData(hit:Hit){
 }
 function resolveHit(hit:Hit){
  const book=books[hit.book];
- if(!book || !book.pages[hit.page])return;
+ if(!book || (!hit.passage && !book.pages[hit.page]))return;
  const passage=hit.passage||(hit.part===-1?{en:book.title,ru:book.ru}:book.pages[hit.page]?.[hit.part]);
  if(!passage)return;
  const term=wordsIn(passage.en)[hit.word];

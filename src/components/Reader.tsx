@@ -6,6 +6,7 @@ import type {Data} from "../lib/store";
 import {hitData,pinned,togglePin,type Hit,phraseKey} from "../lib/library";
 import {type Book,books,coverOf,splitText,wordsIn,normalize} from "../lib/lexicon";
 import {Sound,speak,stopSpeech,primeVoice,unlockVoice,type SpeechLevel} from "./audio";
+import {speakText} from "../lib/speech";
 import {dateKey} from "../lib/store";
 import {askTutor} from "../lib/ai";
 import {ExplainButton} from "./AIChat";
@@ -14,7 +15,7 @@ type Save=(patch:Data)=>void;
 const bookNumber=(b:Book)=>books.indexOf(b);
 const doneKey=(b:Book)=>"read.done."+b.id;
 const pageKey=(b:Book)=>"read.page."+b.id;
-const speedOptions=[1,.8,1.15];
+const speedOptions=[1,.75];
 const chapterKey=(b:Book)=>"ai.chapters."+b.id;
 const storedPages=(b:Book,d:Data):Book["pages"]=>[
  ...b.pages,
@@ -57,7 +58,7 @@ function BookCard({b,d,open,patch}:{b:Book,d:Data,open:(b:Book)=>void,patch:Save
  const p=pageIndex(b,d),done=!!d[doneKey(b)],started=d[pageKey(b)]!=null;
  return <article className="bookTile"><button className="bookCard" onClick={()=>open(b)}>
     <span className="bookCover" style={{backgroundColor:b.color}}>
-     <img src={coverOf(b)} alt="" loading="lazy" decoding="async"/>
+     <img src={coverOf(b)} alt="" loading="lazy" decoding="async" onError={event=>{event.currentTarget.onerror=null;event.currentTarget.src="/books/fallback.svg"}}/>
      <span className="bookLevel" style={{color:b.color}}>{b.level}</span>
      <b lang="en">{b.title}</b>
     </span>
@@ -78,7 +79,7 @@ function DailyPick({pool,d,open}:{pool:Book[],d:Data,open:(b:Book)=>void}){
  const b=(!other&&resume)||choices[(offset+other)%choices.length];
  if(!b)return null;
  const started=d[pageKey(b)]!=null&&!d[doneKey(b)]||resume===b;
- return <div className="dailyPick">
+ return  <div className="dailyPick" style={{backgroundImage:`linear-gradient(90deg,#062923eb 0%,#052d27a6 30%,#052d2700 78%),url("${coverOf(b)}")`}}>
   <div className="dailyContent">
    <div className="dailyKicker"><b>{b.level}</b><span>{started?"Продолжить чтение":other?"Тебе может понравиться":"Книга дня"}</span><i/><span>{readTime(b)} мин</span></div>
    <h2 lang="en">{b.title}</h2>
@@ -185,7 +186,7 @@ function ReadFinish({b,d,patch,close,restart}:{b:Book,d:Data,patch:Save,close:()
  const right=(bookNumber(b)*7+1)%3;
  function answer(i:number){choose(i+1);if(i===0)patch({["read.quiz."+b.id]:true})}
  return <div className="endBook">
-   <div className="endHeading"><img src={coverOf(b)} alt=""/><div><span className="green"><CircleCheck size={18}/>Книга прочитана</span><h2 lang="en">{b.title}</h2><small>{b.level} · {b.pages.length} стр.</small></div></div>
+   <div className="endHeading">   <img src={coverOf(b)} alt="" onError={event=>{event.currentTarget.onerror=null;event.currentTarget.src="/books/fallback.svg"}}/><div><span className="green"><CircleCheck size={18}/>Книга прочитана</span><h2 lang="en">{b.title}</h2><small>{b.level} · {b.pages.length} стр.</small></div></div>
    <div className="bookQuiz">
     <small>{d["read.quiz."+b.id]?"Проверка пройдена":"Проверь себя"}</small><h3>{q}</h3>
     {[0,1,2].map(n=>{const i=(n+3-right)%3;return <button disabled={choice===1} className={choice===i+1?(i===0?"correct":"wrong"):""} key={i} onClick={()=>answer(i)}>{opts[i]}{choice===i+1&&(i===0?<Check size={18}/>:<X size={18}/>)}</button>})}
@@ -316,7 +317,10 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
    if(playing>=0)play(playing,false,rate);
  }
  function wordClick(part:number,word:number,passage:{en:string;ru:string},translations?:Record<string,string>){
-   stopSpeech();setMore(false);setSoundError(false);
+   const term=wordsIn(passage.en)[word];
+   const started=term?speakText(term,speed):true;
+   setSoundError(!started);
+   setMore(false);
    if(hit&&hit.word===word&&hit.part===part){select(null);return}
    select({book:bookNumber(b),page:p,word,part,passage,translations});
    active({});
@@ -330,7 +334,7 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
     const word=offset++;
     const pointed=hit?.part===part&&hit.word===word;
     const inPhrase=hit?.part===part&&def?.phrase&&word>=def.phrase.start&&word<def.phrase.end;
-    return <button key={i} className={"readWord"+(pointed?" pointed":inPhrase?" inPhrase":"")} onClick={()=>wordClick(part,word,{en:line,ru},translations)} aria-pressed={pointed}>{token}</button>
+    return <button key={i} className={"readWord"+(pointed?" pointed":inPhrase?" inPhrase":"")} onClick={()=>wordClick(part,word,{en:line,ru},translations)} aria-pressed={pointed}>{token}{pointed&&<Volume2 size={13} aria-label="Слушать слово"/>}</button>
    })}</span>
   })
  }
