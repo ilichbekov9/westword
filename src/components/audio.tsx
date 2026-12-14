@@ -1,10 +1,10 @@
-import {compareSpeech} from "./practice";
-import {listen,recognitionEngine} from "./recognition";
+import {compareSpeech} from "../lib/practice";
+import {listen,recognitionEngine} from "../lib/recognition";
 import { useEffect,useRef,useState } from "react";
 import {Volume2,Square,Mic,RotateCcw} from "lucide-react";
-import {course,type Level} from "./course";
-import {gta,scenes} from "./extras";
-import {books,termKeys,normalize} from "./lexicon";
+import {course,type Level} from "../lib/course";
+import {gta,scenes} from "../lib/extras";
+import {books,termKeys,normalize} from "../lib/lexicon";
 
 export type SpeechLevel = Level | "A1";
 type Clip=[string,number];
@@ -69,10 +69,8 @@ function getClip(s:string,asTerm=false){
  return data.slice(a,b);
  }
 }
-export function primeVoice(s:string,asTerm=false){
- const key=locate(s,asTerm)?.[0];
- if(key)void loadPack(key).catch(()=>{});
-}
+// Recording packs are optional; Web Speech is used directly until packs are shipped.
+export function primeVoice(_text:string,_asTerm=false){}
 let generation=0;
 let player:HTMLAudioElement|undefined,url="";
 let ctx:AudioContext|undefined, source:AudioBufferSourceNode|undefined;

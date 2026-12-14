@@ -1,16 +1,18 @@
 "use client";
 import {useState,useEffect,useRef,useMemo} from 'react';
 import {Shelf,ResumeReading,ReadingProgress} from "./Reader";
-import {books,type Book,normalize} from "./lexicon";
-import {LibraryBig, BookOpen, House, Layers, Gamepad2,Lightbulb,Blocks,ChartNoAxesColumnIncreasing, ChevronDown, Check, CircleCheck, CalendarDays, Clock3, Play, Search, X, RotateCcw, CircleAlert, BookOpenCheck, Headphones, Square, MessagesSquare, Eye, EyeOff, Bookmark, GraduationCap, ListRestart, RefreshCw, ChevronRight} from "lucide-react";
-import {Level,levels,words,course,index as lessonIndex,lessonTitle,total} from "./course";
-import {gta,scenes} from "./extras";
-import {useProgress,Data,dateKey,offset,displayDate,count} from "./store";
+import {books,type Book,normalize} from "../lib/lexicon";
+import {LibraryBig, BookOpen, House, Layers, Gamepad2,Lightbulb,Blocks,ChartNoAxesColumnIncreasing, ChevronDown, Check, CircleCheck, CalendarDays, Clock3, Play, Search, X, RotateCcw, CircleAlert, BookOpenCheck, Headphones, Square, MessagesSquare, Mic, Eye, EyeOff, Bookmark, GraduationCap, ListRestart, RefreshCw, ChevronRight} from "lucide-react";
+import {Level,levels,words,course,index as lessonIndex,lessonTitle,total} from "../lib/course";
+import {gta,scenes} from "../lib/extras";
+import {useProgress,Data,dateKey,offset,displayDate,count} from "../lib/store";
 import {Recorder,Sound,speak,stopSpeech,primeVoice,unlockVoice} from "./audio";
-import {libraryWords,type LibraryWord,fromReading} from "./library";
-import {buildPair,shuffle,moveToEnd,schedule,type Grade,tokens} from "./practice";
+import {libraryWords,type LibraryWord,fromReading} from "../lib/library";
+import {buildPair,shuffle,moveToEnd,schedule,type Grade,tokens} from "../lib/practice";
 import {Puzzle,Ratings} from "./Exercises";
-import tips from "./tips.json";
+import {AIChat,AISettings,ExplainButton} from "./AIChat";
+import {WordTasks} from "./WordTasks";
+import tips from "../lib/tips.json";
 const notes:Record<string,string>=tips;
 type Lexicon=Record<string,LibraryWord>;
 const clean=(s:string)=>normalize(s).trim().replaceAll("ё","е");
@@ -25,13 +27,14 @@ const tabs=[
  {id:"vocab",title:"Словарь",icon:BookOpen},
  {id:"practice",title:"Практика",icon:Layers},
  {id:"read",title:"Чтение",icon:LibraryBig},
+ {id:"chat",title:"ИИ-чат",icon:MessagesSquare},
  {id:"progress",title:"Прогресс",icon:ChartNoAxesColumnIncreasing}
 ];
 const modes=[
- {id:"speak",title:"Говорение",time:"3 мин"},
- {id:"listen",title:"Аудирование",time:"4 мин"},
- {id:"dialog",title:"Диалоги",time:"5 мин"},
- {id:"review",title:"Повторение",time:"3 мин"},
+ {id:"speak",title:"Говорение",time:"3 мин",icon:Mic},
+ {id:"listen",title:"Аудирование",time:"4 мин",icon:Headphones},
+ {id:"dialog",title:"Диалоги",time:"5 мин",icon:MessagesSquare},
+ {id:"review",title:"Повторение",time:"3 мин",icon:RefreshCw},
 ] as const;
 const names={build:"Собери фразу из слов",learn:"Слова дня",card:"Карточка слова",listen:"Аудирование",speak:"Говорение",quiz:"Проверка слов",review:"Повторение",errors:"Работа над ошибками",slang:"Сленг из GTA",scene:"Мини-диалог"};
 type Mode=keyof typeof names;
@@ -165,6 +168,7 @@ export default function Trainer(){
      <Sound text={w.en} level={w.level} asTerm={!!w.book}/>
      <button className="wordtext" onClick={()=>start("card",[w.id],w.day,true)}><b lang="en">{w.en}{w.book&&<small className="bookOrigin"><BookOpen size={13}/>{w.book.title}</small>}</b>{w.ipa&&<span className="ipa">/{w.ipa}/</span>}<span className="meaning">{w.ru}</span></button>
      <Mark checked={learned(w.id)} onClick={()=>mark(w.id)}/>
+     <ExplainButton text={`${w.en} — ${w.ru}`}/>
    </div>
  }
  function bookReview(items:LibraryWord[]){
@@ -174,7 +178,7 @@ export default function Trainer(){
  function practiceCards(){
    return <div className="practiceGrid">{modes.map(m=>
    <button className={"tile "+m.id} key={m.id} onClick={()=>practica(m.id)}>
-    <div><h3>{m.title}</h3><span>{(m.id==="review"&&due.length)?numWords(due.length):<><Clock3 size={15}/>{m.time}</>}</span></div><img src={"/"+m.id+".webp"} alt=""/>
+    <div><h3>{m.title}</h3><span>{(m.id==="review"&&due.length)?numWords(due.length):<><Clock3 size={15}/>{m.time}</>}</span></div><m.icon className="tileIllustration" aria-hidden/>
    </button>)}</div>
  }
  function mistakes(){
@@ -237,8 +241,10 @@ export default function Trainer(){
       {night()}
     </aside>
    </section>
+   <WordTasks/>
  </>}
  {tab==="read"&&<Shelf review={()=>bookReview(fromBooks)} {...{level,d,patch,active}} openNow={readingNow} onOpened={()=>setReadingNow(undefined)}/>}
+ {tab==="chat"&&<AIChat/>}
  {tab==="vocab"&&<>
   <div className="sectionhead welcome"><h1>Словарь</h1><span>{numWords(available.length)}</span></div>
   <div className="search"><Search size={21}/><input type="search" aria-label="Поиск по словарю" value={query} onChange={e=>search(e.target.value)} placeholder="Найти слово или перевод"/></div>
@@ -289,6 +295,7 @@ export default function Trainer(){
    <div className="box panel"><h3>Эта неделя</h3>{activity()}</div></section>
   {saved()}
   <ReadingProgress d={d} go={()=>goto("read")}/>
+  <AISettings/>
   <section><div className="sectionhead"><h2>История уроков</h2></div><div className="options">{history.map(({l,date,i})=><button key={l+i} className="option" onClick={()=>{if(level!==l){patch({level:l});goto("home")}start("learn",course[l][i].map(w=>w.id),i)}}><span className="disc">{l}</span><span><b>{lessonTitle(l,i)}</b><small>{displayDate(date)} · Урок {i+1} · {d[doneKey(l,i)]?"Пройден":d["learn."+l+"."+i]?"Продолжить":"Открыть"}</small></span>{d[doneKey(l,i)]?<CircleCheck className="green"/>:<ChevronRight/>}</button>)}</div></section>
  </>}
  </main>}
@@ -390,17 +397,17 @@ function Session({flow:f,d,index,update,close,level,today,learned,mark,missed,st
  const translationToggle=<button className="textbtn" onClick={()=>setTranslation(!translate)}>{translate?<EyeOff size={17}/>:<Eye size={17}/>}{translate?"Скрыть перевод":"Показать перевод"}</button>;
  function examples(){
    return <>
-     <div className="wordhero"><div><h2 lang="en">{w.en}<Sound text={w.en} level={w.level} asTerm={!!w.book}/></h2><p>{w.ipa&&<span className="ipa">/{w.ipa}/</span>} {w.ru}</p></div><Mark checked={learned(id)} onClick={()=>mark(id)}/></div>
+     <div className="wordhero"><div><h2 lang="en">{w.en}<Sound text={w.en} level={w.level} asTerm={!!w.book}/></h2><p>{w.ipa&&<span className="ipa">/{w.ipa}/</span>} {w.ru}</p><ExplainButton text={`${w.en} — ${w.ru}`}/></div><Mark checked={learned(id)} onClick={()=>mark(id)}/></div>
      {w.book?<div className="sourceBadge"><BookOpen size={17}/>{w.book.title} · {w.book.level} · стр. {(w.focus?.page||0)+1}</div>:
       <aside className="usaTip"><Lightbulb size={20}/><div><b>Как говорят в США</b><p>{notes[w.en]}</p></div></aside>}
      <div className="sectionhead"><h3>{w.book?"В книге":"5 примеров"}</h3>{translationToggle}</div>
-     <div className="examples">{w.examples.map(([en,ru],i)=><div className="line" key={i}><Sound text={en} level={w.level}/><div><span lang="en">{en.split(new RegExp("("+normalize(w.en).replaceAll("'","[’']")+")","ig")).map((v,j)=>j%2?<b className="green" key={j}>{v}</b>:v)}</span>{translate&&<small>{ru}</small>}</div></div>)}</div>
+     <div className="examples">{w.examples.map(([en,ru],i)=><div className="line" key={i}><Sound text={en} level={w.level}/><div><span lang="en">{en.split(new RegExp("("+normalize(w.en).replaceAll("'","[’']")+")","ig")).map((v,j)=>j%2?<b className="green" key={j}>{v}</b>:v)}</span>{translate&&<small>{ru}</small>}<ExplainButton text={`${en} — ${ru}`}/></div></div>)}</div>
    </>
  }
  function speakingTask(){
    const pair=w.examples[level==="A2"?0:level==="B1"?2:3];
-   return <><div className="prompt"><img src="/speak.webp" alt=""/><h2>Скажи по-английски</h2>
-    <p>{pair[1]}</p>
+   return <><div className="prompt"><h2>Скажи по-английски</h2>
+    <p>{pair[1]}</p><ExplainButton text={`${pair[0]} — ${pair[1]}`}/>
     <small>{level==="A2"?"Используй слово «"+w.en+"».":level==="B1"?"Затем добавь одну деталь от себя.":"Предложи ещё один вариант с тем же смыслом."}</small></div>
     <Recorder key={id} target={pair[0]}/>
     {shown?<div className="line solution"><Sound text={pair[0]} level={level}/><span>{pair[0]}<small>Сравни свой ответ с примером. Возможны и другие варианты.</small></span></div>:<button className="textbtn reveal" onClick={()=>reveal(true)}>Показать пример ответа</button>}
@@ -409,13 +416,13 @@ function Session({flow:f,d,index,update,close,level,today,learned,mark,missed,st
  function question(){
    const phrase=ruToEn?item.ru:item.en;
    return <>
-    {listening?<div className="prompt"><img src="/listen.webp" alt=""/><h2>Что ты услышал?</h2><p>Прослушай фразу и выбери её перевод.</p>
+    {listening?<div className="prompt"><h2>Что ты услышал?</h2><p>Прослушай фразу и выбери её перевод.</p>
      <div className="listenBtns"><Sound text={w.examples[sample][0]} label="Слушать" level={level}/><Sound text={w.examples[sample][0]} label="Медленно" slow level={level}/></div>
      {shown||f.answer?<b lang="en">{w.examples[sample][0]}</b>:<button className="textbtn" onClick={()=>reveal(true)}>Показать текст</button>}
-    </div>:<div className="prompt"><small>{ruToEn?"Как это сказать по-английски?":"Выбери перевод"}</small><h2>{phrase}{!ruToEn&&<Sound text={item.en} level={w?.level||level} asTerm={!!w?.book}/>}</h2></div>}
+    </div>:<div className="prompt"><small>{ruToEn?"Как это сказать по-английски?":"Выбери перевод"}</small><h2>{phrase}{!ruToEn&&<Sound text={item.en} level={w?.level||level} asTerm={!!w?.book}/>}</h2>{!ruToEn&&<ExplainButton text={`${item.en} — ${item.ru}`}/>}</div>}
     <div className="answers">{choices().map(key=><button key={key} disabled={!!f.answer} className={f.answer?key===id?"right":f.answer===key?"wrong":"":""} onClick={()=>answer(key)}>{textOf(key)}{f.answer&&(key===id?<CircleCheck/>:key===f.answer?<X/>:null)}</button>)}</div>
     {f.answer&&<div role="status" className={"result"+(f.answer===id?"":" miss")}><strong>{f.answer===id?"Верно!":"Пока неверно. Задание добавлено в ошибки."}</strong>
-     <div className="line"><Sound text={listening?w.examples[sample][0]:item.en} level={w?.level||level} asTerm={!!w?.book}/><span>{listening?w.examples[sample][0]:item.en}<small>{listening?w.examples[sample][1]:item.ru}</small></span></div></div>}
+     <div className="line"><Sound text={listening?w.examples[sample][0]:item.en} level={w?.level||level} asTerm={!!w?.book}/><span>{listening?w.examples[sample][0]:item.en}<small>{listening?w.examples[sample][1]:item.ru}</small><ExplainButton text={`${listening?w.examples[sample][0]:item.en} — ${listening?w.examples[sample][1]:item.ru}`}/></span></div></div>}
    </>
  }
  function conversation(){
@@ -429,7 +436,7 @@ function Session({flow:f,d,index,update,close,level,today,learned,mark,missed,st
        {f.at>0&&<div className="prevchat">{scene.lines[f.at-1][0]}</div>}
        <div className={"chat"+(yours?" yours":"")}><small>{yours?"Твоя очередь. Ответь вслух":"Собеседник"}</small>
        {(!yours||shown)&&<b>{en}<Sound text={en} level={level}/></b>}
-       {(translate||yours&&!shown)&&<span>{ru}</span>}</div>
+       {(translate||yours&&!shown)&&<span>{ru}</span>}<ExplainButton text={`${en} — ${ru}`}/></div>
        {yours&&<><Recorder key={id+":"+f.at} target={en}/>{!shown&&<button className="textbtn reveal" onClick={()=>reveal(true)}>Показать вариант ответа</button>}</>}
        {!yours&&<p className="hint">Послушай реплику собеседника. В следующем шаге ответь по-английски.</p>}
      </>}
