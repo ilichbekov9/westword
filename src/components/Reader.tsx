@@ -1,19 +1,26 @@
 "use client";
 import {useState,useEffect,useRef,Fragment} from "react";
 import {Heart,Shuffle,ChevronDown,ExternalLink,Search,Bookmark,BookmarkCheck,BookOpen,Check,CircleCheck,Clock3,LibraryBig,Square,Volume2,X,Eye,EyeOff,RefreshCw,Headphones} from "lucide-react";
-import type {Level} from "./course";
-import type {Data} from "./store";
-import {hitData,pinned,togglePin,type Hit,phraseKey} from "./library";
-import {type Book,books,coverOf,splitText,wordsIn,normalize} from "./lexicon";
+import type {Level} from "../lib/course";
+import type {Data} from "../lib/store";
+import {hitData,pinned,togglePin,type Hit,phraseKey} from "../lib/library";
+import {type Book,books,coverOf,splitText,wordsIn,normalize} from "../lib/lexicon";
 import {Sound,speak,stopSpeech,primeVoice,unlockVoice,type SpeechLevel} from "./audio";
-import {dateKey} from "./store";
+import {dateKey} from "../lib/store";
+import {askTutor} from "../lib/ai";
+import {ExplainButton} from "./AIChat";
 type Save=(patch:Data)=>void;
 
 const bookNumber=(b:Book)=>books.indexOf(b);
 const doneKey=(b:Book)=>"read.done."+b.id;
 const pageKey=(b:Book)=>"read.page."+b.id;
 const speedOptions=[1,.8,1.15];
-const pageIndex=(b:Book,d:Data)=>Math.max(0,Math.min(b.pages.length-1,Number(d[pageKey(b)])||0));
+const chapterKey=(b:Book)=>"ai.chapters."+b.id;
+const storedPages=(b:Book,d:Data):Book["pages"]=>[
+ ...b.pages,
+ ...(Array.isArray(d[chapterKey(b)])?d[chapterKey(b)] as Book["pages"]:[])
+];
+const pageIndex=(b:Book,d:Data)=>Math.max(0,Math.min(storedPages(b,d).length-1,Number(d[pageKey(b)])||0));
 export function ResumeReading({d,open}:{d:Data,open:(b:Book)=>void}){
  const b=books.find(book=>book.id===d["read.last"]);
  if(!b)return null;
@@ -192,6 +199,9 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
  const dialog=useRef<HTMLDialogElement>(null);
  const paper=useRef<HTMLDivElement>(null);
  const panel=useRef<HTMLDivElement>(null);
+ const [pages,setPages]=useState(()=>storedPages(b,d));
+ const [continuing,setContinuing]=useState(false);
+ const [continueError,setContinueError]=useState("");
  const [hit,select]=useState<Hit|null>(focus||null);
  const [lookupPage,setLookupPage]=useState(focus?.page);
  const [translated,translate]=useState(!!d["read.parallel"]);
@@ -202,11 +212,13 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
  const [startAt,setStartAt]=useState(0);
  const level=b.level as SpeechLevel;
  const def=hit?hitData(hit):null;
- const p=lookupPage??pageIndex(b,d);
- const paragraphs=b.pages[p];
+ const p=lookupPage??Math.max(0,Math.min(pages.length-1,Number(d[pageKey(b)])||0));
+ const paragraphs=pages[p];
+ const pageTranslations=(paragraphs.find(item=>"translations" in item) as (typeof paragraphs[number]&{translations?:Record<string,string>})|undefined)?.translations;
  const size=[0,1,2].includes(d["read.font"])?Number(d["read.font"]):1;
  const speed=speedOptions.includes(d["read.rate"])?Number(d["read.rate"]):1;
- const last=p===b.pages.length-1;
+ const last=p===pages.length-1;
+ useEffect(()=>{setPages(storedPages(b,d))},[b.id,d[chapterKey(b)]]);
  useEffect(()=>{
   const el=dialog.current!;
   const before=document.body.style.overflow;
@@ -253,6 +265,45 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
     stopSpeech();select(null);active({[doneKey(b)]:true,...(d["read.last"]===b.id?{"read.last":null}:{})});
     window.history.replaceState(window.history.state,"","#reading");finish(true);
  }
+ async function continueStory(){
+   if(continuing)return;
+   setContinuing(true);setContinueError("");
+   try{
+    const previous=pages.slice(-3).flat().map(x=>x.en).join("\n");
+    const prompt=[
+      "Continue this English-learning story as its next complete chapter.",
+      `Book title: ${b.title}. Level: ${b.level}.`,
+      "Write 500 to 800 English words, in clear natural English suitable for the stated level. Continue the existing characters and events without repeating the prior text.",
+      "Return only valid JSON with this shape: {\"paragraphs\":[{\"en\":\"English paragraph\",\"ru\":\"Accurate Russian translation\"}],\"vocabulary\":{\"normalized english word\":\"Russian contextual meaning\"}}.",
+      "Use 12 to 24 paragraphs. Every English word in every paragraph must have an entry in vocabulary, with lowercase normalized keys (curly apostrophes normalized to straight apostrophes). Include contractions as one word. Keep the Russian translation aligned paragraph by paragraph.",
+      `Previous chapter ending:\n${previous}`
+    ].join("\n\n");
+    const response=await askTutor(prompt,{maxTokens:8192});
+    const json=response.replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"").trim();
+    const result=JSON.parse(json) as {paragraphs?:{en?:string;ru?:string}[];vocabulary?:Record<string,string>};
+    if(!Array.isArray(result.paragraphs)||!result.vocabulary)throw new Error("ИИ вернул продолжение в неверном формате. Попробуй ещё раз.");
+    const paragraphs=result.paragraphs.map(item=>({en:item.en?.trim()||"",ru:item.ru?.trim()||""}));
+    if(paragraphs.some(item=>!item.en||!item.ru))throw new Error("В продолжении не хватает английского текста или перевода.");
+    const count=paragraphs.reduce((sum,item)=>sum+(wordsIn(item.en).length),0);
+    if(count<500||count>800)throw new Error(`Получилось ${count} слов вместо требуемых 500–800. Запроси продолжение ещё раз.`);
+    const translations=Object.fromEntries(Object.entries(result.vocabulary).map(([key,value])=>[normalize(key),value.trim()]).filter(([key,value])=>key&&value));
+    const missing=[...new Set(paragraphs.flatMap(item=>wordsIn(item.en).map(normalize)))].filter(word=>!translations[word]);
+    if(missing.length)throw new Error(`ИИ не добавил перевод ${missing.length} слов. Повтори запрос, чтобы сохранить кликабельные переводы.`);
+    const nextPages:Book["pages"]=[];
+    for(let i=0;i<paragraphs.length;i+=4){
+     const page=paragraphs.slice(i,i+4) as Array<Book["pages"][number][number]&{translations?:Record<string,string>}>;
+     page[0]={...page[0],translations};
+     nextPages.push(page as Book["pages"][number]);
+    }
+    const allPages=[...pages,...nextPages];
+    active({[chapterKey(b)]:[...(Array.isArray(d[chapterKey(b)])?d[chapterKey(b)] as Book["pages"]:[]),...nextPages],[pageKey(b)]:pages.length,"read.last":b.id});
+    setPages(allPages);setLookupPage(pages.length);setMore(false);stopSpeech();
+   }catch(cause){
+    setContinueError(cause instanceof Error?cause.message:"Не удалось сгенерировать продолжение.");
+   }finally{
+    setContinuing(false);
+   }
+ }
  function dismiss(){stopSpeech();select(null);setMore(false)}
  function play(from=0,one=false,rate=speed){
    if(playing>=0&&(one?from===playing:true)&&rate===speed){stopSpeech();return}
@@ -264,13 +315,13 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
    patch({"read.rate":rate});
    if(playing>=0)play(playing,false,rate);
  }
- function wordClick(part:number,word:number){
+ function wordClick(part:number,word:number,passage:{en:string;ru:string},translations?:Record<string,string>){
    stopSpeech();setMore(false);setSoundError(false);
    if(hit&&hit.word===word&&hit.part===part){select(null);return}
-   select({book:bookNumber(b),page:p,word,part});
+   select({book:bookNumber(b),page:p,word,part,passage,translations});
    active({});
  }
- function interactive(line:string,part:number){
+ function interactive(line:string,part:number,ru=b.ru,translations?:Record<string,string>){
   let offset=0;
   return line.split(/(\s+)/).map((partText,idx)=>{
    if(!partText.trim())return <Fragment key={idx}>{partText}</Fragment>;
@@ -279,7 +330,7 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
     const word=offset++;
     const pointed=hit?.part===part&&hit.word===word;
     const inPhrase=hit?.part===part&&def?.phrase&&word>=def.phrase.start&&word<def.phrase.end;
-    return <button key={i} className={"readWord"+(pointed?" pointed":inPhrase?" inPhrase":"")} onClick={()=>wordClick(part,word)} aria-pressed={pointed}>{token}</button>
+    return <button key={i} className={"readWord"+(pointed?" pointed":inPhrase?" inPhrase":"")} onClick={()=>wordClick(part,word,{en:line,ru},translations)} aria-pressed={pointed}>{token}</button>
    })}</span>
   })
  }
@@ -297,7 +348,7 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
    <div className="bar"><i style={{width:(p+1)*100/b.pages.length+"%"}}/></div>
    <div className="paper" ref={paper} onClick={e=>{if(hit&&!(e.target as Element).closest("button"))dismiss()}}>
     {complete?<ReadFinish {...{b,d,patch,close}} restart={()=>changePage(0)}/>:<article className={"paperInner font"+size}>
-      <div className="readTitle"><img src={coverOf(b)} alt=""/><div><span style={{color:b.color}}>{b.level} · Стр. {p+1} из {b.pages.length}</span>
+      <div className="readTitle"><img src={coverOf(b)} alt=""/><div><span style={{color:b.color}}>{b.level} · Стр. {p+1} из {pages.length}</span>
       <h2 lang="en">{interactive(b.title,-1)}</h2><p>{b.ru}</p></div></div>
       <div className="readPlayer">
        <button className="playerBtn" onClick={()=>play(startAt)}>{playing>=0?<Square size={15} fill="currentColor"/>:<Headphones size={19}/>}{playing>=0?"Остановить":startAt?"Продолжить":"Слушать страницу"}</button>
@@ -307,13 +358,15 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
       {soundError&&<small role="alert">Не получилось включить звук. Проверь подключение и попробуй ещё раз.</small>}
       {paragraphs.map(({en,ru},i)=><div className={"passage"+(playing===i?" readingNow":"")} key={p+"-"+i}>
        <button className="listenPart" onClick={()=>play(i,true)} aria-label={playing===i?"Остановить абзац":"Прослушать абзац "+(i+1)}>{playing===i?<Square size={15} fill="currentColor"/>:<Volume2 size={19}/>}</button>
-       <p lang="en">{interactive(en,i)}</p>{translated&&<p className="paraRu">{ru}</p>}
+       <p lang="en">{interactive(en,i,ru,pageTranslations)}</p>{translated&&<p className="paraRu">{ru}</p>}
+       <ExplainButton text={`${en} — ${ru}`}/>
       </div>)}
       <SourceNote b={b}/>
     </article>}
    </div>
    {!complete&&(def&&hit?<div className="definition" ref={panel} role="region" aria-label="Перевод слова" aria-live="polite">
      <div className="termHead"><Sound asTerm rate={speed} key={def.term} text={def.term} level={level}/><strong lang="en">{def.term}</strong>
+       <ExplainButton text={`${def.term} — ${def.def}`}/>
        <button className="iconbtn green" aria-label={d[def.key]?"Убрать из моих слов":"Сохранить в мои слова"} aria-pressed={!!d[def.key]} onClick={()=>active(togglePin(d,hit))}><Bookmark size={22} fill={d[def.key]?"currentColor":"none"}/></button>
        <button className="iconbtn" aria-label="Закрыть перевод" onClick={dismiss}><X size={23}/></button>
      </div>
@@ -327,10 +380,14 @@ function Reader({b,focus,d,patch,active,close}:{b:Book,focus?:Hit,d:Data,patch:S
         </button>
       </div>}
      {hit.part>=0&&<button className="textbtn" onClick={()=>setMore(!more)}>{more?"Скрыть перевод абзаца":"Показать перевод абзаца"}</button>}
+     <ExplainButton text={`${def.passage.en} — ${def.passage.ru}`}/>
      {more&&<p className="defRu">{def.passage.ru}</p>}
    </div>:<div className="pager">
+     {last&&<div className="continueChapter"><button className="secondary" onClick={continueStory} disabled={continuing}>
+       {continuing?"ИИ пишет продолжение…":"Следующая глава (продолжить с ИИ)"}
+     </button>{continueError&&<small role="alert">{continueError}</small>}</div>}
       <button className="secondary" disabled={p===0} onClick={()=>changePage(p-1)}>Назад</button>
-      <span>{p+1} из {b.pages.length}</span>
+     <span>{p+1} из {pages.length}</span>
       <button className="primary" onClick={()=>last?done():changePage(p+1)}>{last?"Завершить":"Дальше"}</button>
     </div>)}
   </div>

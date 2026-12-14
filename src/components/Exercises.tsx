@@ -1,8 +1,8 @@
 import {useMemo} from "react";
 import {RotateCcw,Check,RefreshCw,Brain,Smile,CircleCheck} from "lucide-react";
 import {Sound,type SpeechLevel} from "./audio";
-import {tokens,mixedTiles,matchesSentence,nextInterval,type Grade} from "./practice";
-import {count,type Data} from "./store";
+import {tokens,mixedTiles,matchesSentence,nextInterval,type Grade} from "../lib/practice";
+import {count,type Data} from "../lib/store";
 
 type PuzzleProps={
  pair:{en:string;ru:string};level:SpeechLevel;seed:number;built:number[];
